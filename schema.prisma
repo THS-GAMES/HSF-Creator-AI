@@ -1,0 +1,178 @@
+generator client { provider = "prisma-client-js" }
+datasource db { provider = "postgresql" url = env("DATABASE_URL") }
+
+enum ProductionType { FICTION_FILM HISTORICAL_FILM DOCUMENTARY FICTION_SERIES HISTORICAL_SERIES BIBLICAL_SERIES REAL_INSPIRED ORIGINAL_STORY }
+enum ProductionStatus { IDEA DEVELOPMENT PREPRODUCTION PRODUCTION POSTPRODUCTION COMPLETED ARCHIVED }
+enum MediaType { IMAGE VIDEO AUDIO DOCUMENT }
+enum ApprovalStatus { PENDING APPROVED REJECTED }
+enum JobStatus { QUEUED RUNNING COMPLETED FAILED }
+
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  passwordHash String
+  role String @default("OWNER")
+  locale String @default("pt-BR")
+  createdAt DateTime @default(now())
+  productions Production[]
+  assets Asset[]
+}
+model Production {
+  id String @id @default(cuid())
+  ownerId String
+  owner User @relation(fields:[ownerId], references:[id], onDelete:Cascade)
+  title String
+  type ProductionType
+  status ProductionStatus @default(IDEA)
+  synopsis String? @db.Text
+  targetDurationSeconds Int @default(300)
+  customDuration Boolean @default(false)
+  everydayLifeEnabled Boolean @default(false)
+  historicalResearch Boolean @default(false)
+  continuityBible Json?
+  timeline Json?
+  openThreads Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  characters Character[]
+  seasons Season[]
+  scenes Scene[]
+  sources HistoricalSource[]
+  assets Asset[]
+  chatMessages ChatMessage[]
+  jobs GenerationJob[]
+  @@index([ownerId, updatedAt])
+}
+model Character {
+  id String @id @default(cuid())
+  productionId String
+  production Production @relation(fields:[productionId], references:[id], onDelete:Cascade)
+  name String
+  ageInStory String?
+  personality String? @db.Text
+  biography String? @db.Text
+  family Json?
+  relationships Json?
+  voiceDescription String? @db.Text
+  speechStyle String? @db.Text
+  behavior String? @db.Text
+  storyRole String? @db.Text
+  appearanceNotes String? @db.Text
+  permanentTraits Json?
+  changeLog Json?
+  appearances Appearance[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([productionId, name])
+}
+model Appearance {
+  id String @id @default(cuid())
+  characterId String
+  character Character @relation(fields:[characterId], references:[id], onDelete:Cascade)
+  label String
+  description String @db.Text
+  hair String?
+  face String?
+  eyes String?
+  clothing String?
+  representedAge String?
+  era String?
+  referenceAssetId String?
+  approved Boolean @default(false)
+  approvalStatus ApprovalStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([characterId, approved])
+}
+model Season {
+  id String @id @default(cuid())
+  productionId String
+  production Production @relation(fields:[productionId], references:[id], onDelete:Cascade)
+  number Int
+  title String?
+  episodes Episode[]
+  @@unique([productionId, number])
+}
+model Episode {
+  id String @id @default(cuid())
+  seasonId String
+  season Season @relation(fields:[seasonId], references:[id], onDelete:Cascade)
+  number Int
+  title String
+  synopsis String? @db.Text
+  scenes Scene[]
+  @@unique([seasonId, number])
+}
+model Scene {
+  id String @id @default(cuid())
+  productionId String
+  production Production @relation(fields:[productionId], references:[id], onDelete:Cascade)
+  episodeId String?
+  number Int
+  location String?
+  era String?
+  timeOfDay String?
+  characters Json?
+  visualDescription String? @db.Text
+  action String? @db.Text
+  dialogue Json?
+  emotion String?
+  camera Json?
+  lighting String?
+  ambientSound String?
+  music String?
+  estimatedDurationSeconds Int @default(30)
+  status ApprovalStatus @default(PENDING)
+  orderIndex Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([productionId, orderIndex])
+}
+model HistoricalSource {
+  id String @id @default(cuid())
+  productionId String
+  production Production @relation(fields:[productionId], references:[id], onDelete:Cascade)
+  title String
+  url String
+  publisher String?
+  accessedAt DateTime @default(now())
+  factSummary String? @db.Text
+  factStatus String @default("UNVERIFIED")
+}
+model Asset {
+  id String @id @default(cuid())
+  ownerId String
+  owner User @relation(fields:[ownerId], references:[id], onDelete:Cascade)
+  productionId String?
+  production Production? @relation(fields:[productionId], references:[id], onDelete:SetNull)
+  type MediaType
+  filename String
+  mimeType String
+  storageKey String
+  sizeBytes BigInt
+  metadata Json?
+  createdAt DateTime @default(now())
+  @@index([ownerId, productionId, type])
+}
+model ChatMessage {
+  id String @id @default(cuid())
+  productionId String
+  production Production @relation(fields:[productionId], references:[id], onDelete:Cascade)
+  role String
+  content String @db.Text
+  createdAt DateTime @default(now())
+  @@index([productionId, createdAt])
+}
+model GenerationJob {
+  id String @id @default(cuid())
+  productionId String
+  production Production @relation(fields:[productionId], references:[id], onDelete:Cascade)
+  kind String
+  status JobStatus @default(QUEUED)
+  progress Int @default(0)
+  payload Json
+  result Json?
+  error String? @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
